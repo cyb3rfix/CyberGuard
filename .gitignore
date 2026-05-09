@@ -1,0 +1,49 @@
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+venv/
+.venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# Models & Data (large files)
+data/models/
+data/vector_db/
+data/faces/
+data/logs/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Pytest
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Qt
+*.qmlc
+
+# User data & runtime state
+data/conversations.db
+data/knowledge_base/
+data/faces/face_db.pkl
+settings.json
+
+# Backups
+*.tar.gz
+.claude/

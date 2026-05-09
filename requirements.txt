@@ -1,0 +1,35 @@
+# ── LLM ──────────────────────────────────────────────────────────────
+llama-cpp-python>=0.3.22       # Offline GGUF inference (CPU)
+groq>=1.2.0                    # Online LLM via Groq API
+
+# ── RAG ──────────────────────────────────────────────────────────────
+sentence-transformers>=5.4.1   # Multilingual embeddings
+chromadb>=1.5.9                # Vector store
+pypdf>=6.0.0                   # PDF text extraction
+
+# ── Speech ───────────────────────────────────────────────────────────
+faster-whisper>=1.2.1          # Offline STT (Whisper via ctranslate2)
+piper-tts>=1.4.2               # Offline TTS
+sounddevice>=0.5.5             # Audio I/O (mic + speaker)
+soundfile>=0.13.1              # WAV/audio file read/write
+numpy>=1.26.4,<2.0             # numpy 2.x breaks onnxruntime
+
+# ── Face Recognition ─────────────────────────────────────────────────
+insightface>=0.7.3             # Face detection + embedding
+onnxruntime>=1.25.1            # ONNX inference (CPU)
+opencv-python>=4.11.0.86       # Camera + image processing
+
+# ── GUI ──────────────────────────────────────────────────────────────
+PySide6>=6.11.0                # Qt6 GUI framework
+
+# ── Arabic / RTL ─────────────────────────────────────────────────────
+arabic-reshaper>=3.0.1         # Arabic ligature reshaping
+python-bidi>=0.6.9             # BiDi RTL text display
+
+# ── Utils ────────────────────────────────────────────────────────────
+python-dotenv>=1.2.2           # .env loading
+loguru>=0.7.3                  # Structured logging
+requests>=2.33.1               # HTTP (model download scripts)
+
+# ── Testing ──────────────────────────────────────────────────────────
+pytest>=9.0.3                  # Test framework
