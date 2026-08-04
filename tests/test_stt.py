@@ -58,7 +58,9 @@ def test_offline_stt_transcribe_returns_text(tmp_path):
 
     seg1, seg2 = MagicMock(), MagicMock()
     seg1.text = "Hello"
+    seg1.no_speech_prob = 0.0
     seg2.text = "World"
+    seg2.no_speech_prob = 0.0
     mock_info = MagicMock()
     mock_info.language = "en"
 
@@ -172,6 +174,7 @@ def test_stt_manager_offline_mode(tmp_path):
 
     seg = MagicMock()
     seg.text = "test output"
+    seg.no_speech_prob = 0.0
     mock_info = MagicMock()
     mock_info.language = "en"
     mock_model = MagicMock()
@@ -179,6 +182,7 @@ def test_stt_manager_offline_mode(tmp_path):
 
     with patch("faster_whisper.WhisperModel", return_value=mock_model):
         mgr = STTManager(mode="offline")
+        mgr._online._api_key = ""  # force online unavailable so offline is used
         mgr.prepare()
 
     audio = np.zeros(16000, dtype=np.float32)
@@ -192,6 +196,7 @@ def test_stt_manager_online_fallback_to_offline(tmp_path):
 
     seg = MagicMock()
     seg.text = "offline result"
+    seg.no_speech_prob = 0.0
     mock_info = MagicMock()
     mock_info.language = "en"
     mock_model = MagicMock()

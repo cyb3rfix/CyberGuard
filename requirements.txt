@@ -12,7 +12,7 @@ faster-whisper>=1.2.1          # Offline STT (Whisper via ctranslate2)
 piper-tts>=1.4.2               # Offline TTS
 sounddevice>=0.5.5             # Audio I/O (mic + speaker)
 soundfile>=0.13.1              # WAV/audio file read/write
-numpy>=1.26.4,<2.0             # numpy 2.x breaks onnxruntime
+numpy>=2.0                     # Python 3.13 requires numpy 2.x; onnxruntime>=1.25.1 supports it
 
 # ── Face Recognition ─────────────────────────────────────────────────
 insightface>=0.7.3             # Face detection + embedding

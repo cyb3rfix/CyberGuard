@@ -56,46 +56,45 @@ class ChatScreen(QWidget):
 
         # ── Header ──────────────────────────────────────────────────────
         header = QFrame()
-        header.setFixedHeight(54)
+        header.setFixedHeight(46)
         header.setStyleSheet(
             "QFrame { background-color: #0d1320; border-bottom: 1px solid #1e2d45; }"
         )
         header_layout = QHBoxLayout(header)
-        header_layout.setContentsMargins(16, 0, 16, 0)
+        header_layout.setContentsMargins(10, 0, 10, 0)
+        header_layout.setSpacing(6)
 
         self._user_label = QLabel("CyberGuard Assistant")
         self._user_label.setObjectName("lblTitle")
-        self._user_label.setStyleSheet("font-size: 16px;")
+        self._user_label.setStyleSheet("font-size: 13px;")
 
         self._mode_badge = QLabel("● Online")
         self._mode_badge.setObjectName("badgeOnline")
 
         btn_settings = QPushButton("⚙")
         btn_settings.setObjectName("btnIcon")
-        btn_settings.setFixedSize(38, 38)
+        btn_settings.setFixedSize(34, 34)
         btn_settings.setToolTip("الإعدادات / Settings")
         btn_settings.clicked.connect(self.show_settings)
 
-        btn_logout = QPushButton("🚪")
-        btn_logout.setObjectName("btnLogoutIcon")
-        btn_logout.setFixedSize(38, 38)
+        btn_logout = QPushButton("خروج")
+        btn_logout.setObjectName("btnLogout")
+        btn_logout.setFixedHeight(30)
+        btn_logout.setMinimumWidth(54)
         btn_logout.setToolTip("تسجيل الخروج / Logout")
         btn_logout.clicked.connect(self.logout_requested)
 
-        self._btn_docs_only = QPushButton("📄 وثائق فقط")
+        self._btn_docs_only = QPushButton("📄 وثائق")
         self._btn_docs_only.setObjectName("btnDocsOnlyOff")
-        self._btn_docs_only.setFixedHeight(30)
+        self._btn_docs_only.setFixedHeight(28)
         self._btn_docs_only.setToolTip("تفعيل وضع الإجابة من الوثائق فقط / Docs-only mode")
         self._btn_docs_only.clicked.connect(self._on_toggle_docs_only)
 
         header_layout.addWidget(self._user_label)
         header_layout.addStretch()
         header_layout.addWidget(self._btn_docs_only)
-        header_layout.addSpacing(8)
         header_layout.addWidget(self._mode_badge)
-        header_layout.addSpacing(10)
         header_layout.addWidget(btn_settings)
-        header_layout.addSpacing(4)
         header_layout.addWidget(btn_logout)
 
         # ── Chat area ────────────────────────────────────────────────────
@@ -153,30 +152,32 @@ class ChatScreen(QWidget):
         input_frame.setStyleSheet(
             "QFrame { background-color: #0d1320; border-top: 1px solid #1e2d45; }"
         )
-        input_frame.setFixedHeight(64)
+        input_frame.setFixedHeight(54)
         input_layout = QHBoxLayout(input_frame)
-        input_layout.setContentsMargins(12, 10, 12, 10)
-        input_layout.setSpacing(8)
+        input_layout.setContentsMargins(8, 8, 8, 8)
+        input_layout.setSpacing(6)
 
-        self._voice_btn = QPushButton("🎙")
-        self._voice_btn.setFixedSize(38, 38)
-        self._voice_btn.setObjectName("btnIcon")
-        self._voice_btn.setToolTip("اضغط مع الاستمرار للتحدث")
+        self._voice_btn = QPushButton("🎙 تحدث")
+        self._voice_btn.setObjectName("btnVoice")
+        self._voice_btn.setFixedHeight(36)
+        self._voice_btn.setMinimumWidth(74)
+        self._voice_btn.setToolTip("اضغط مع الاستمرار للتحدث / Hold to talk")
         self._voice_btn.pressed.connect(self.voice_pressed)
         self._voice_btn.released.connect(self.voice_released)
 
-        self._attach_btn = QPushButton("📎")
-        self._attach_btn.setFixedSize(38, 38)
-        self._attach_btn.setObjectName("btnIcon")
+        self._attach_btn = QPushButton("📎 ملف")
+        self._attach_btn.setObjectName("btnAttach")
+        self._attach_btn.setFixedHeight(36)
+        self._attach_btn.setMinimumWidth(66)
         self._attach_btn.setToolTip("إرفاق ملف / Attach file")
         self._attach_btn.clicked.connect(self._on_attach)
 
         self._text_input = QLineEdit()
-        self._text_input.setPlaceholderText("اكتب رسالتك هنا…  /  Type your message…")
+        self._text_input.setPlaceholderText("اكتب رسالتك…  /  Type your message…")
         self._text_input.returnPressed.connect(self._on_send)
 
         self._send_btn = QPushButton("إرسال ➤")
-        self._send_btn.setFixedWidth(100)
+        self._send_btn.setFixedWidth(84)
         self._send_btn.clicked.connect(self._on_send)
 
         input_layout.addWidget(self._voice_btn)
@@ -205,10 +206,10 @@ class ChatScreen(QWidget):
     def _on_toggle_docs_only(self) -> None:
         self._docs_only_active = not self._docs_only_active
         if self._docs_only_active:
-            self._btn_docs_only.setText("📄✓ وثائق فقط")
+            self._btn_docs_only.setText("📄✓ وثائق")
             self._btn_docs_only.setObjectName("btnDocsOnlyOn")
         else:
-            self._btn_docs_only.setText("📄 وثائق فقط")
+            self._btn_docs_only.setText("📄 وثائق")
             self._btn_docs_only.setObjectName("btnDocsOnlyOff")
         self._btn_docs_only.style().unpolish(self._btn_docs_only)
         self._btn_docs_only.style().polish(self._btn_docs_only)
@@ -309,9 +310,21 @@ class ChatScreen(QWidget):
     def set_voice_listening(self, active: bool) -> None:
         """Highlight the mic button while recording."""
         if active:
-            self._voice_btn.setStyleSheet("QPushButton { background: #cc0000; }")
+            self._voice_btn.setText("🎙 أستمع…")
+            self._voice_btn.setStyleSheet(
+                "QPushButton { background: #cc0000; border: 1px solid #ff4444; color: #fff; }"
+            )
         else:
+            self._voice_btn.setText("🎙 تحدث")
             self._voice_btn.setStyleSheet("")
+
+    def set_voice_enabled(self, enabled: bool) -> None:
+        """Enable or disable PTT button (disabled while TTS is speaking)."""
+        self._voice_btn.setEnabled(enabled)
+        if not enabled:
+            self._voice_btn.setToolTip("جارٍ التحدث… / Speaking…")
+        else:
+            self._voice_btn.setToolTip("اضغط مع الاستمرار للتحدث / Hold to talk")
 
     def show_error(self, msg: str) -> None:
         """Add an inline error notice to the chat."""
@@ -351,7 +364,7 @@ class ChatScreen(QWidget):
         # Reset docs-only toggle so each new conversation starts fresh
         if self._docs_only_active:
             self._docs_only_active = False
-            self._btn_docs_only.setText("📄 وثائق فقط")
+            self._btn_docs_only.setText("📄 وثائق")
             self._btn_docs_only.setObjectName("btnDocsOnlyOff")
             self._btn_docs_only.style().unpolish(self._btn_docs_only)
             self._btn_docs_only.style().polish(self._btn_docs_only)

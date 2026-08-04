@@ -142,11 +142,16 @@ class MainWindow(QMainWindow):
                 self._face_worker.set_mode(FaceWorker.MODE_LOGIN)
                 if not self._face_worker.isRunning():
                     self._face_worker.start()
+                self._face_worker.resume()
             elif name == self.SCREEN_REGISTER:
                 self._collected_embeddings = []
                 self._face_worker.set_mode(FaceWorker.MODE_REGISTER)
                 if not self._face_worker.isRunning():
                     self._face_worker.start()
+                self._face_worker.resume()
+            else:
+                # Camera not needed on Chat/Settings/KB/Conversations screens
+                self._face_worker.suspend()
 
         logger.debug(f"MainWindow: showing screen '{name}'")
 
@@ -387,8 +392,10 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------ #
 
     def set_face_worker(self, worker) -> None:
-        """Attach a FaceWorker. Call before show() so wiring is in place."""
+        """Attach a FaceWorker and open the camera if Login screen is active."""
         self._face_worker = worker
+        # App always starts on Login — open camera immediately
+        worker.resume()
         worker.frame_ready.connect(self._login.update_frame)
         worker.frame_ready.connect(self._register.update_frame)
         worker.face_recognised.connect(
@@ -404,13 +411,19 @@ class MainWindow(QMainWindow):
         self._chat.voice_pressed.connect(worker.start_capture)
         self._chat.voice_released.connect(worker.stop_capture)
         worker.recording_started.connect(lambda: self._chat.set_voice_listening(True))
-        worker.recording_started.connect(lambda: self._speak("أنا أستمع"))
         worker.recording_stopped.connect(lambda: self._chat.set_voice_listening(False))
         worker.transcription_ready.connect(self._on_voice_transcription)
+        worker.error.connect(lambda msg: self._chat.show_error(f"STT: {msg}"))
 
     def set_tts_worker(self, worker) -> None:
-        """Attach a TTSWorker. Voice output fires automatically after each reply."""
+        """Attach a TTSWorker. Voice output fires automatically after each reply.
+
+        Disables the PTT button while TTS is speaking to prevent acoustic
+        feedback (mic picking up speaker output and triggering a second query).
+        """
         self._tts_worker = worker
+        worker.speech_started.connect(lambda: self._chat.set_voice_enabled(False))
+        worker.speech_finished.connect(lambda: self._chat.set_voice_enabled(True))
 
     def set_conversation_service(self, service) -> None:
         """Attach a ConversationService. Enables chat message handling."""

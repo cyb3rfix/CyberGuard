@@ -6,6 +6,8 @@ import threading
 
 from PySide6.QtCore import QThread, Signal
 
+from utils.logger import logger
+
 
 class FaceWorker(QThread):
     """Continuously grabs frames, runs detection, and either recognises or captures.
@@ -43,9 +45,8 @@ class FaceWorker(QThread):
         self._database = database
         self._mode = self.MODE_LOGIN
         self._capture_requested = threading.Event()
-        # True from creation so stop() is never racing with run()'s own set.
-        # run() checks this flag at the top of each iteration.
         self._running = True
+        self._active = False  # camera open + frame processing enabled
 
     # ------------------------------------------------------------------ #
     # Control API (safe to call from any thread)
@@ -53,6 +54,20 @@ class FaceWorker(QThread):
 
     def set_mode(self, mode: str) -> None:
         self._mode = mode
+
+    def resume(self) -> None:
+        """Open the camera and enable frame processing (call from GUI thread)."""
+        if not self._camera.is_open:
+            self._camera.open()
+        self._active = True
+        logger.debug("FaceWorker: camera resumed")
+
+    def suspend(self) -> None:
+        """Disable frame processing and close the camera (call from GUI thread)."""
+        self._active = False
+        if self._camera.is_open:
+            self._camera.close()
+        logger.debug("FaceWorker: camera suspended")
 
     def request_capture(self) -> None:
         """Signal the worker to capture the next available embedding."""
@@ -75,6 +90,10 @@ class FaceWorker(QThread):
     def run(self) -> None:
         while self._running:
             try:
+                if not self._active:
+                    self.msleep(50)
+                    continue
+
                 frame = self._camera.read_frame()
                 if frame is None:
                     self.msleep(30)

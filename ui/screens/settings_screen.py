@@ -35,8 +35,8 @@ class SettingsScreen(QWidget):
     def _setup_ui(self) -> None:
         root = QVBoxLayout(self)
         root.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
-        root.setSpacing(20)
-        root.setContentsMargins(60, 40, 60, 40)
+        root.setSpacing(8)
+        root.setContentsMargins(24, 14, 24, 14)
 
         # Title
         title = QLabel("الإعدادات  |  Settings")
@@ -47,7 +47,8 @@ class SettingsScreen(QWidget):
         # ── LLM Mode group ───────────────────────────────────────────────
         mode_group = QGroupBox("وضع النموذج  /  LLM Mode")
         mode_layout = QHBoxLayout(mode_group)
-        mode_layout.setSpacing(30)
+        mode_layout.setSpacing(16)
+        mode_layout.setContentsMargins(12, 6, 12, 6)
 
         self._radio_online = QRadioButton("☁  سحابي (Groq)")
         self._radio_offline = QRadioButton("💻  محلي (Offline)")
@@ -72,7 +73,8 @@ class SettingsScreen(QWidget):
         # ── Language group ───────────────────────────────────────────────
         lang_group = QGroupBox("لغة الواجهة  /  Interface Language")
         lang_layout = QHBoxLayout(lang_group)
-        lang_layout.setSpacing(30)
+        lang_layout.setSpacing(16)
+        lang_layout.setContentsMargins(12, 6, 12, 6)
 
         self._radio_ar = QRadioButton("🇸🇦  العربية")
         self._radio_en = QRadioButton("🇺🇸  English")
@@ -85,52 +87,52 @@ class SettingsScreen(QWidget):
         root.addWidget(lang_group)
 
         # ── Info label ───────────────────────────────────────────────────
-        info = QLabel(
-            "الوضع السحابي يستخدم Groq API — يتطلب اتصال إنترنت.\n"
-            "الوضع المحلي يعمل بدون إنترنت باستخدام نموذج Llama."
-        )
+        info = QLabel("سحابي: يتطلب Groq API + إنترنت  |  محلي: يعمل بدون إنترنت")
         info.setObjectName("lblSubtitle")
         info.setAlignment(Qt.AlignmentFlag.AlignCenter)
         info.setWordWrap(True)
         root.addWidget(info)
 
-        # ── Buttons ──────────────────────────────────────────────────────
+        # ── Buttons — row 1: back + save ─────────────────────────────────
         btn_row = QHBoxLayout()
         btn_row.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        btn_row.setSpacing(16)
+        btn_row.setSpacing(12)
 
         self._btn_back = QPushButton("↩  رجوع")
         self._btn_back.setObjectName("btnSecondary")
-        self._btn_back.setFixedWidth(130)
+        self._btn_back.setFixedWidth(120)
+        self._btn_back.setFixedHeight(34)
         self._btn_back.clicked.connect(self.back_to_chat)
 
         self._btn_save = QPushButton("💾  حفظ")
-        self._btn_save.setFixedWidth(130)
+        self._btn_save.setFixedWidth(120)
+        self._btn_save.setFixedHeight(34)
         self._btn_save.clicked.connect(self._on_save)
-
-        self._btn_logout = QPushButton("🚪  تسجيل الخروج / Logout")
-        self._btn_logout.setObjectName("btnLogout")
-        self._btn_logout.setFixedWidth(200)
-        self._btn_logout.clicked.connect(self.logout_requested)
-
-        self._btn_kb = QPushButton("📚  إدارة قاعدة المعرفة / Knowledge Base")
-        self._btn_kb.setObjectName("btnSecondary")
-        self._btn_kb.setFixedWidth(280)
-        self._btn_kb.clicked.connect(self.show_kb)
 
         btn_row.addWidget(self._btn_back)
         btn_row.addWidget(self._btn_save)
         root.addLayout(btn_row)
 
-        kb_row = QHBoxLayout()
-        kb_row.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        kb_row.addWidget(self._btn_kb)
-        root.addLayout(kb_row)
+        # ── Buttons — row 2: KB + logout ─────────────────────────────────
+        btn_row2 = QHBoxLayout()
+        btn_row2.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        btn_row2.setSpacing(12)
 
-        logout_row = QHBoxLayout()
-        logout_row.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        logout_row.addWidget(self._btn_logout)
-        root.addLayout(logout_row)
+        self._btn_kb = QPushButton("📚  قاعدة المعرفة")
+        self._btn_kb.setObjectName("btnSecondary")
+        self._btn_kb.setFixedWidth(170)
+        self._btn_kb.setFixedHeight(34)
+        self._btn_kb.clicked.connect(self.show_kb)
+
+        self._btn_logout = QPushButton("🚪  تسجيل الخروج")
+        self._btn_logout.setObjectName("btnLogout")
+        self._btn_logout.setFixedWidth(150)
+        self._btn_logout.setFixedHeight(34)
+        self._btn_logout.clicked.connect(self.logout_requested)
+
+        btn_row2.addWidget(self._btn_kb)
+        btn_row2.addWidget(self._btn_logout)
+        root.addLayout(btn_row2)
 
         # ── Status label ─────────────────────────────────────────────────
         self._status = QLabel("")
@@ -155,7 +157,7 @@ class SettingsScreen(QWidget):
     # Public API
     # ------------------------------------------------------------------ #
 
-    def load_settings(self, mode: str, language: str) -> None:
+    def load_settings(self, mode: str, language: str | None) -> None:
         """Populate radio buttons with current saved values."""
         self._radio_online.setChecked(mode == "online")
         self._radio_offline.setChecked(mode == "offline")

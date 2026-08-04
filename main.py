@@ -31,7 +31,12 @@ def _build_llm():
 
 def _build_stt():
     from core.stt.stt_manager import STTManager
-    return STTManager(mode=settings.LLM_MODE)
+    stt = STTManager(mode=settings.LLM_MODE)
+    try:
+        stt.prepare()
+    except Exception as exc:
+        logger.warning(f"STT prepare failed: {exc}")
+    return stt
 
 
 def _build_tts():
@@ -51,9 +56,8 @@ def _build_audio():
 def _build_camera():
     try:
         from services.camera_service import create_camera_service
-        cam = create_camera_service()
-        cam.open()
-        return cam
+        return create_camera_service()
+        # Camera is opened lazily by FaceWorker.resume() when Login screen activates
     except Exception as exc:
         logger.warning(f"Camera unavailable: {exc}")
         return None
@@ -155,10 +159,10 @@ def main() -> int:
 
     if camera is not None and detector is not None:
         face_worker = _build_face_worker(camera, detector, recognizer, face_db)
-        face_worker.start()
-        window.set_face_worker(face_worker)
+        face_worker.start()          # thread starts paused (_active=False)
+        window.set_face_worker(face_worker)   # opens camera for Login screen
 
-    window.show()
+    window.showMaximized()
 
     exit_code = app.exec()
 

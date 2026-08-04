@@ -3,12 +3,21 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import List
 
 import numpy as np
 
 from config import settings
 from core.stt.base_stt import BaseSTT
 from utils.logger import logger
+
+# Common Whisper hallucinations for quiet/silent audio — discard these results.
+_HALLUCINATIONS: frozenset[str] = frozenset({
+    "thank you", "thank you.", "thanks", "thanks.",
+    "شكراً", "شكرا", "شكراً لك", "شكراً.",
+    "thanks for watching", "thanks for watching.",
+    ".", "",
+})
 
 
 class OfflineSTT(BaseSTT):
@@ -67,19 +76,48 @@ class OfflineSTT(BaseSTT):
             language: ISO 639-1 hint or None for auto-detect.
 
         Returns:
-            Transcribed text.
+            Transcribed text, or empty string if audio is silent/hallucinated.
         """
         if self._model is None:
             raise RuntimeError("OfflineSTT: call prepare() before transcribe()")
 
+        # NOTE: do NOT pass any initial_prompt — Whisper treats the prompt as
+        # decoder context, so seed words leak into the output for short or
+        # quiet clips. We previously seeded with "مرحبا. Hello." and the model
+        # began returning "Hello." for every utterance. Rely on auto-detect +
+        # vad_filter + the _HALLUCINATIONS post-filter to handle silence.
         segments, info = self._model.transcribe(
             audio,
             language=language,
             beam_size=5,
             vad_filter=True,
         )
-        text = " ".join(seg.text.strip() for seg in segments).strip()
-        logger.debug(f"STT (offline): '{text[:80]}…' lang={info.language}")
+
+        segs: List = list(segments)
+
+        if not segs:
+            logger.info("STT (offline): no segments returned — silent audio")
+            return ""
+
+        # Discard if ALL segments report high no-speech probability
+        avg_no_speech = sum(s.no_speech_prob for s in segs) / len(segs)
+        if avg_no_speech > 0.6:
+            logger.info(
+                f"STT (offline): avg_no_speech_prob={avg_no_speech:.2f} → discarding"
+            )
+            return ""
+
+        text = " ".join(seg.text.strip() for seg in segs).strip()
+
+        # Filter common Whisper hallucinations produced for quiet/noisy audio
+        if text.lower().rstrip(".!؟?") in {h.rstrip(".!؟?") for h in _HALLUCINATIONS}:
+            logger.info(f"STT (offline): hallucination discarded: {text!r}")
+            return ""
+
+        logger.info(
+            f"STT (offline): detected_lang={info.language!r} "
+            f"no_speech={avg_no_speech:.2f} → {text[:80]!r}"
+        )
         return text
 
     def transcribe_file(self, path: Path, language: str | None = None) -> str:

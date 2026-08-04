@@ -125,22 +125,62 @@ def test_embedding_service_encode_raises_if_not_prepared():
         svc.encode(["hello"])
 
 
+def _ort_input(input_name: str):
+    """Return a mock ONNX input descriptor with a real .name string attribute."""
+    m = MagicMock()
+    m.name = input_name
+    return m
+
+
+def _make_embedding_mocks(tmp_path, batch_size: int = 1):
+    """Create a minimal mock setup for EmbeddingService (ONNX backend)."""
+    # Fake model dir with config.json so prepare() finds it
+    model_dir = tmp_path / "sentence-transformers_paraphrase-multilingual-MiniLM-L12-v2"
+    onnx_dir = model_dir / "onnx"
+    onnx_dir.mkdir(parents=True)
+    (model_dir / "config.json").write_text("{}")
+    (onnx_dir / "model_qint8_arm64.onnx").write_bytes(b"fake")
+
+    # Mock tokenizer — returns numpy arrays when called
+    mock_tokenizer = MagicMock()
+    mock_tokenizer.return_value = {
+        "input_ids": np.ones((batch_size, 8), dtype=np.int64),
+        "attention_mask": np.ones((batch_size, 8), dtype=np.int64),
+        "token_type_ids": np.zeros((batch_size, 8), dtype=np.int64),
+    }
+
+    # Mock ONNX session — output shape [batch, seq_len, 384]
+    out_meta = MagicMock()
+    out_meta.shape = [None, 8, 384]
+    mock_session = MagicMock()
+    mock_session.get_inputs.return_value = [
+        _ort_input("input_ids"),
+        _ort_input("attention_mask"),
+        _ort_input("token_type_ids"),
+    ]
+    mock_session.get_outputs.return_value = [out_meta]
+    mock_session.run.return_value = [np.random.randn(batch_size, 8, 384).astype(np.float32)]
+
+    mock_ort = MagicMock()
+    mock_ort.SessionOptions.return_value = MagicMock()
+    mock_ort.InferenceSession.return_value = mock_session
+
+    mock_transformers = MagicMock()
+    mock_transformers.AutoTokenizer.from_pretrained.return_value = mock_tokenizer
+
+    return model_dir, mock_ort, mock_transformers
+
+
 def test_embedding_service_prepare_and_encode(tmp_path):
     from core.rag.embeddings import EmbeddingService
 
-    fake_vectors = np.random.randn(3, 384).astype(np.float32)
-    mock_model = MagicMock()
-    mock_model.encode.return_value = fake_vectors
-    mock_model.get_sentence_embedding_dimension.return_value = 384
+    _, mock_ort, mock_transformers = _make_embedding_mocks(tmp_path, batch_size=3)
 
-    mock_st_module = MagicMock()
-    mock_st_module.SentenceTransformer.return_value = mock_model
-
-    with patch.dict("sys.modules", {"sentence_transformers": mock_st_module}):
+    with patch.dict("sys.modules", {"onnxruntime": mock_ort, "transformers": mock_transformers}):
         svc = EmbeddingService(cache_dir=tmp_path)
         svc.prepare()
+        result = svc.encode(["a", "b", "c"])
 
-    result = svc.encode(["a", "b", "c"])
     assert result.shape == (3, 384)
     assert result.dtype == np.float32
 
@@ -148,19 +188,13 @@ def test_embedding_service_prepare_and_encode(tmp_path):
 def test_embedding_service_encode_query(tmp_path):
     from core.rag.embeddings import EmbeddingService
 
-    vec = np.random.randn(1, 384).astype(np.float32)
-    mock_model = MagicMock()
-    mock_model.encode.return_value = vec
-    mock_model.get_sentence_embedding_dimension.return_value = 384
+    _, mock_ort, mock_transformers = _make_embedding_mocks(tmp_path, batch_size=1)
 
-    mock_st_module = MagicMock()
-    mock_st_module.SentenceTransformer.return_value = mock_model
-
-    with patch.dict("sys.modules", {"sentence_transformers": mock_st_module}):
+    with patch.dict("sys.modules", {"onnxruntime": mock_ort, "transformers": mock_transformers}):
         svc = EmbeddingService(cache_dir=tmp_path)
         svc.prepare()
+        result = svc.encode_query("hello")
 
-    result = svc.encode_query("hello")
     assert result.shape == (384,)
 
 

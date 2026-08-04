@@ -33,12 +33,22 @@ class STTManager:
     # ------------------------------------------------------------------ #
 
     def prepare(self) -> None:
-        """Load the active STT backend(s)."""
+        """Load both backends when possible.
+
+        STT quality is decoupled from the LLM mode: if a Groq API key is set,
+        we always prepare the online whisper-large-v3 backend because it is
+        dramatically better at Arabic than the local base model (74M params).
+        Offline acts as the network-failure fallback.
+        """
         self._offline.prepare()
-        if self._mode == "online" and settings.GROQ_API_KEY:
-            self._online.prepare()
+        # OnlineSTT.prepare() is a no-op when no API key is configured, so it
+        # is always safe to call. We attempt it regardless of LLM mode.
+        self._online.prepare()
         self._ready = True
-        logger.info(f"STTManager ready — mode={self._mode}")
+        logger.info(
+            f"STTManager ready — llm_mode={self._mode}, "
+            f"online_stt={'on' if self._online.is_ready else 'off'}"
+        )
 
     @property
     def mode(self) -> str:
@@ -56,7 +66,11 @@ class STTManager:
     # ------------------------------------------------------------------ #
 
     def transcribe(self, audio: np.ndarray, language: str | None = None) -> str:
-        """Transcribe audio, falling back to offline on online failure.
+        """Transcribe audio, preferring online whisper-large-v3 when available.
+
+        Online STT is always preferred when ready (independent of LLM mode)
+        because the local base model is unreliable for Arabic. Falls back
+        to offline on network failure.
 
         Args:
             audio: 1-D float32 array at 16000 Hz.
@@ -65,7 +79,7 @@ class STTManager:
         Returns:
             Transcribed text string.
         """
-        if self._mode == "online" and self._online.is_ready:
+        if self._online.is_ready:
             try:
                 return self._online.transcribe(audio, language=language)
             except Exception as exc:
@@ -74,7 +88,7 @@ class STTManager:
         return self._offline.transcribe(audio, language=language)
 
     def transcribe_file(self, path: Path, language: str | None = None) -> str:
-        """Transcribe an audio file, falling back to offline on online failure.
+        """Transcribe an audio file, preferring online when available.
 
         Args:
             path: Path to audio file.
@@ -83,7 +97,7 @@ class STTManager:
         Returns:
             Transcribed text string.
         """
-        if self._mode == "online" and self._online.is_ready:
+        if self._online.is_ready:
             try:
                 return self._online.transcribe_file(path, language=language)
             except Exception as exc:

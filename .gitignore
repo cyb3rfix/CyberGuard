@@ -46,4 +46,19 @@ settings.json
 
 # Backups
 *.tar.gz
+*.zip
+
+# Logs
+*.log
+install.log
+test_results.log
+
+# Mypy
+.mypy_cache/
+
+# Misc generated files
+requirements.txt.original
+backup_and_readme_prompt.md
+
+# Claude Code project settings
 .claude/

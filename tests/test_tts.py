@@ -77,13 +77,12 @@ def test_synthesize_piper_called_when_available(tmp_path):
 
     audio_data = np.zeros(22050, dtype=np.float32)
 
+    # AudioChunk mock — only audio_float_array is used
+    fake_chunk = MagicMock()
+    fake_chunk.audio_float_array = audio_data
+
     mock_voice = MagicMock()
-
-    def fake_synthesize(text, sf_file):
-        # sf_file is an already-open SoundFile object; write numpy array directly
-        sf_file.write(audio_data)
-
-    mock_voice.synthesize.side_effect = fake_synthesize
+    mock_voice.synthesize.return_value = [fake_chunk]
 
     mock_piper = MagicMock()
     mock_piper.PiperVoice.load.return_value = mock_voice
@@ -96,6 +95,7 @@ def test_synthesize_piper_called_when_available(tmp_path):
 
     assert isinstance(result, np.ndarray)
     assert result.dtype == np.float32
+    assert result.shape == (22050,)
 
 
 def test_piper_falls_back_to_espeak_if_voice_missing(tmp_path):

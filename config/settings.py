@@ -28,7 +28,7 @@ LLM_TEMPERATURE = 0.7
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 GROQ_PRIMARY_MODEL = "llama-3.3-70b-versatile"
 GROQ_FALLBACK_MODEL = "llama-3.1-8b-instant"
-GROQ_STT_MODEL = "whisper-large-v3-turbo"
+GROQ_STT_MODEL = "whisper-large-v3"
 GROQ_TIMEOUT = 30
 GROQ_MAX_TOKENS = 1024
 
@@ -75,5 +75,5 @@ MAX_HISTORY_TURNS = 10  # pairs (user + assistant) kept in memory
 CONVERSATIONS_DB_PATH = DATA_DIR / "conversations.db"
 
 # === UI ===
-WINDOW_SIZE = (1024, 600)
-DEFAULT_LANGUAGE = "ar"
+WINDOW_SIZE = (800, 480)
+DEFAULT_LANGUAGE = None  # None = Whisper auto-detects spoken language

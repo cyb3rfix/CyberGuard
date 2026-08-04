@@ -33,11 +33,11 @@ class VoiceWorker(QThread):
 
     _STOP_SENTINEL = None
 
-    def __init__(self, audio_service, stt_manager, language: str = "ar", parent=None) -> None:
+    def __init__(self, audio_service, stt_manager, language: str | None = None, parent=None) -> None:
         super().__init__(parent)
         self._audio = audio_service
         self._stt = stt_manager
-        self._language = language
+        self._language = language  # None = auto-detect spoken language
         self._queue: queue.SimpleQueue = queue.SimpleQueue()
         self._running = True
 
@@ -56,7 +56,8 @@ class VoiceWorker(QThread):
 
         audio = self._audio.stop_recording()
         self.recording_stopped.emit()
-        if len(audio) > 0:
+        # Ignore clips shorter than 0.5 s — too short for reliable language detection
+        if len(audio) >= 8000:
             self._queue.put(audio)
 
     # ------------------------------------------------------------------ #
@@ -82,7 +83,7 @@ class VoiceWorker(QThread):
                 if audio is self._STOP_SENTINEL:
                     self._running = False
                     break
-                text = self._stt.transcribe(audio, language=self._language)
+                text = self._stt.transcribe(audio, language=None)
                 if text.strip():
                     self.transcription_ready.emit(text)
             except queue.Empty:

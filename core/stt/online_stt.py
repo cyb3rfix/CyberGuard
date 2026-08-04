@@ -12,6 +12,16 @@ from config import settings
 from core.stt.base_stt import BaseSTT
 from utils.logger import logger
 
+# Whisper hallucinations for quiet / silent / non-speech audio — discard.
+# Source: YouTube training-data leakage when the input is unintelligible.
+_HALLUCINATIONS: frozenset[str] = frozenset({
+    "thank you", "thank you.", "thank you!",
+    "thanks", "thanks.", "thanks for watching", "thanks for watching.",
+    "شكراً", "شكرا", "شكراً لك", "شكراً.",
+    "موسيقى", "[موسيقى]", "music", "[music]", "(music)",
+    "♪", "♫", ".", "",
+})
+
 
 class OnlineSTT(BaseSTT):
     """Transcribes audio via the Groq whisper-large-v3-turbo API.
@@ -75,13 +85,25 @@ class OnlineSTT(BaseSTT):
         buf.seek(0)
         buf.name = "audio.wav"
 
-        kwargs: dict = {"model": self._model, "file": buf}
+        # NOTE: do NOT pass a "prompt" — Whisper treats the prompt as decoder
+        # context and seed words leak into the output for short/quiet clips.
+        # A previous "مرحبا. Hello." seed caused every utterance to come back
+        # as "Hello." regardless of what the user said.
+        kwargs: dict = {
+            "model": self._model,
+            "file": buf,
+        }
         if language:
             kwargs["language"] = language
 
         response = self._client.audio.transcriptions.create(**kwargs)
         text = response.text.strip()
-        logger.debug(f"STT (online): '{text[:80]}…'")
+
+        if text.lower().rstrip(".!؟?") in {h.rstrip(".!؟?") for h in _HALLUCINATIONS}:
+            logger.info(f"STT (online): hallucination discarded: {text!r}")
+            return ""
+
+        logger.info(f"STT (online): lang_hint={language!r} → '{text[:80]}'")
         return text
 
     def transcribe_file(self, path: Path, language: str | None = None) -> str:

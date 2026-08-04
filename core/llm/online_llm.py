@@ -17,7 +17,7 @@ class OnlineLLM(BaseLLM):
     Tier 2 (FALLBACK) — llama-3.1-8b-instant     (on RateLimitError)
     Tier 3 (OFFLINE)  — delegates to OfflineLLM  (on connection/timeout errors)
 
-    Error-handling table (from Prompt.md):
+    Error-handling table:
       RateLimitError       → Tier 2 immediately
       APIConnectionError   → Tier 3 + toast
       APITimeoutError      → retry once after 2 s → Tier 3

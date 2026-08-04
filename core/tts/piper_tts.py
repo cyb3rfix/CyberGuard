@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import io
 import subprocess
 import tempfile
 from pathlib import Path
@@ -80,7 +79,6 @@ class PiperTTS:
     def _synthesize_piper(self, text: str, lang: str) -> np.ndarray:
         """Synthesize via piper-tts Python API."""
         from piper import PiperVoice  # type: ignore[import]
-        import soundfile as sf
 
         voice_path = self._voice_for(lang)
         if not voice_path.exists():
@@ -88,13 +86,10 @@ class PiperTTS:
             return self._synthesize_espeak(text, lang)
 
         voice = PiperVoice.load(str(voice_path))
-        buf = io.BytesIO()
-        with sf.SoundFile(buf, mode="w", samplerate=self._sample_rate, channels=1, format="WAV") as f:
-            voice.synthesize(text, f)
-
-        buf.seek(0)
-        audio, _ = sf.read(buf, dtype="float32")
-        return audio.flatten()
+        chunks = list(voice.synthesize(text))
+        if not chunks:
+            return np.zeros(0, dtype=np.float32)
+        return np.concatenate([c.audio_float_array for c in chunks]).astype(np.float32)
 
     def _synthesize_espeak(self, text: str, lang: str) -> np.ndarray:
         """Fallback: synthesize via espeak-ng binary → WAV → numpy array."""

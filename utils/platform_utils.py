@@ -79,6 +79,7 @@ def get_recommended_mic_index() -> Optional[int]:
     """Return the recommended microphone device index for the current platform.
 
     On Raspberry Pi: prefers ALSA card 2 (USB PnP Sound Device).
+    Falls back to sounddevice's default input when no USB mic is explicitly found.
     On Ubuntu/desktop: returns None (use system default).
     """
     if not is_raspberry_pi():
@@ -89,4 +90,28 @@ def get_recommended_mic_index() -> Optional[int]:
         if "card 2" in dev["name"].lower() or "usb" in dev["name"].lower():
             return dev["index"]
 
+    # Fallback: use the sounddevice-reported default input
+    default = devices.get("default_input")
+    if isinstance(default, int) and default >= 0:
+        return default
+    return None
+
+
+def get_recommended_speaker_index() -> Optional[int]:
+    """Return the recommended speaker device index for the current platform.
+
+    On Raspberry Pi: prefers USB sound card output (same card as mic).
+    On Ubuntu/desktop: returns None (use system default).
+    """
+    if not is_raspberry_pi():
+        return None
+
+    devices = discover_audio_devices()
+    for dev in devices.get("output_devices", []):
+        if "card 2" in dev["name"].lower() or "usb" in dev["name"].lower():
+            return dev["index"]
+
+    default = devices.get("default_output")
+    if isinstance(default, int) and default >= 0:
+        return default
     return None

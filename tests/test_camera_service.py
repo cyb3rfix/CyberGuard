@@ -25,7 +25,8 @@ def test_import():
 
 def test_factory_returns_opencv_on_desktop():
     from services.camera_service import create_camera_service, OpenCVCameraService
-    with patch("utils.platform_utils._IS_PI", False):
+    with patch("utils.platform_utils._IS_PI", False), \
+         patch("services.camera_service._find_camera_index", return_value=0):
         svc = create_camera_service()
     assert isinstance(svc, OpenCVCameraService)
 
@@ -44,8 +45,7 @@ def test_factory_falls_back_to_opencv_on_pi_without_picamera():
     from services.camera_service import create_camera_service, OpenCVCameraService
 
     with patch("utils.platform_utils._IS_PI", True), \
-         patch("builtins.__import__", side_effect=lambda n, *a, **k: (_ for _ in ()).throw(ImportError()) if n == "picamera2" else __import__(n, *a, **k)):
-        # Pass explicit device_index to skip auto-scan (which imports cv2 internally)
+         patch.dict("sys.modules", {"picamera2": None}):
         svc = create_camera_service(device_index=0)
     assert isinstance(svc, OpenCVCameraService)
 
