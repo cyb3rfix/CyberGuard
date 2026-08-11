@@ -160,7 +160,21 @@ def main() -> int:
     if camera is not None and detector is not None:
         face_worker = _build_face_worker(camera, detector, recognizer, face_db)
         face_worker.start()          # thread starts paused (_active=False)
-        window.set_face_worker(face_worker)   # opens camera for Login screen
+        try:
+            window.set_face_worker(face_worker)   # opens camera for Login screen
+        except Exception as exc:
+            # Camera hardware missing/unavailable — keep app usable via the
+            # Login screen's "skip" fallback instead of crashing at startup.
+            logger.warning(f"Face worker setup failed (camera unavailable): {exc}")
+            face_worker.stop()
+            face_worker.wait(1000)
+            try:
+                window.login_screen.set_status(
+                    "الكاميرا غير متوفرة — استخدم الدخول المباشر  |  Camera unavailable — use direct login",
+                    ok=False,
+                )
+            except Exception:
+                pass
 
     window.showMaximized()
 

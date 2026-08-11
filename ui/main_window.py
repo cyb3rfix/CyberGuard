@@ -413,6 +413,9 @@ class MainWindow(QMainWindow):
         worker.recording_started.connect(lambda: self._chat.set_voice_listening(True))
         worker.recording_stopped.connect(lambda: self._chat.set_voice_listening(False))
         worker.transcription_ready.connect(self._on_voice_transcription)
+        worker.no_speech_detected.connect(
+            lambda: self._chat.show_error("لم أفهم كلامك — تحدّث بصوت أوضح أو لفترة أطول  |  Speech unclear — try speaking louder or longer")
+        )
         worker.error.connect(lambda msg: self._chat.show_error(f"STT: {msg}"))
 
     def set_tts_worker(self, worker) -> None:

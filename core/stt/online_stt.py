@@ -16,10 +16,15 @@ from utils.logger import logger
 # Source: YouTube training-data leakage when the input is unintelligible.
 _HALLUCINATIONS: frozenset[str] = frozenset({
     "thank you", "thank you.", "thank you!",
+    "thank you for watching", "thank you for watching.", "thank you for watching!",
     "thanks", "thanks.", "thanks for watching", "thanks for watching.",
+    "you", "the", "bye", "hi", "hello", "okay", "ok",
+    "please subscribe", "like and subscribe",
+    "see you next time", "see you", "goodbye",
     "شكراً", "شكرا", "شكراً لك", "شكراً.",
+    "شكراً لكم", "شكراً لكم على المشاهدة",
     "موسيقى", "[موسيقى]", "music", "[music]", "(music)",
-    "♪", "♫", ".", "",
+    "♪", "♫", ".", "..", "...", "",
 })
 
 

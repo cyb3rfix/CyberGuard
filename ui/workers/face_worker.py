@@ -37,6 +37,16 @@ class FaceWorker(QThread):
     MODE_LOGIN = "login"
     MODE_REGISTER = "register"
 
+    # Cadence controls — chosen to stop the InsightFace inference loop from
+    # pegging the Pi 5 (was ~300% CPU, causing the power bank to brown out
+    # the display during the login search).
+    #
+    # Preview stays smooth: every loop iteration still emits frame_ready.
+    # Detection stride: only run the CNN every Nth frame (still ~2-3 Hz,
+    # which is more than enough — the user just holds their face still).
+    _LOGIN_INFERENCE_STRIDE = 3
+    _LOGIN_LOOP_INTERVAL_MS = 100  # cap loop to ~10 fps preview
+
     def __init__(self, camera, detector, recognizer, database, parent=None) -> None:
         super().__init__(parent)
         self._camera = camera
@@ -47,6 +57,7 @@ class FaceWorker(QThread):
         self._capture_requested = threading.Event()
         self._running = True
         self._active = False  # camera open + frame processing enabled
+        self._frame_counter = 0
 
     # ------------------------------------------------------------------ #
     # Control API (safe to call from any thread)
@@ -102,15 +113,23 @@ class FaceWorker(QThread):
                 self.frame_ready.emit(frame)
 
                 if self._mode == self.MODE_LOGIN:
-                    embeddings = self._detector.get_embeddings(frame)
-                    if embeddings:
-                        name, sim = self._recognizer.match(
-                            embeddings[0], self._database.all()
-                        )
-                        if name is not None:
-                            self.face_recognised.emit(name, sim)
-                        else:
-                            self.face_unknown.emit()
+                    self._frame_counter += 1
+                    # Skip inference on most frames — running InsightFace
+                    # at full frame rate saturated all 4 cores and caused
+                    # power-bank brownouts.
+                    if self._frame_counter % self._LOGIN_INFERENCE_STRIDE == 0:
+                        embeddings = self._detector.get_embeddings(frame)
+                        if embeddings:
+                            name, sim = self._recognizer.match(
+                                embeddings[0], self._database.all()
+                            )
+                            if name is not None:
+                                self.face_recognised.emit(name, sim)
+                            else:
+                                self.face_unknown.emit()
+                    # Cap loop rate — keeps CPU headroom even when inference
+                    # runs, and gives the ONNX threads room to breathe.
+                    self.msleep(self._LOGIN_LOOP_INTERVAL_MS)
 
                 elif self._mode == self.MODE_REGISTER:
                     if self._capture_requested.is_set():
@@ -120,6 +139,7 @@ class FaceWorker(QThread):
                             self.embedding_ready.emit(embeddings[0])
                         else:
                             self.capture_failed.emit()
+                    self.msleep(self._LOGIN_LOOP_INTERVAL_MS)
 
             except Exception as exc:
                 self.error.emit(str(exc))

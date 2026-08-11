@@ -34,7 +34,19 @@ class FaceDetector:
     # ------------------------------------------------------------------ #
 
     def prepare(self) -> None:
-        """Load the InsightFace model. Downloads on first run (~16 MB)."""
+        """Load the InsightFace model. Downloads on first run (~16 MB).
+
+        Caps CPU threads before ONNX Runtime is imported so face inference
+        doesn't peg all 4 cores — that peak current draw sags the Pi's
+        power rail and browns out the display during the login search.
+        """
+        import os
+
+        # Must be set BEFORE onnxruntime / numpy BLAS import their thread pools.
+        for k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+                  "NUMEXPR_NUM_THREADS", "ONNXRUNTIME_INTRA_OP_NUM_THREADS"):
+            os.environ.setdefault(k, "2")
+
         import insightface
         from insightface.app import FaceAnalysis
 
@@ -45,7 +57,21 @@ class FaceDetector:
             allowed_modules=["detection", "recognition"],
         )
         self._app.prepare(ctx_id=-1, det_size=self._det_size)
-        logger.info("InsightFace model ready")
+
+        # Tell each ONNX session directly (env var is not always honoured by
+        # sessions that were built before we could set it).
+        try:
+            for model in self._app.models.values():
+                sess = getattr(model, "session", None)
+                if sess is not None:
+                    sess.set_providers(
+                        sess.get_providers(),
+                        [{"intra_op_num_threads": 2} for _ in sess.get_providers()],
+                    )
+        except Exception as exc:
+            logger.debug(f"Could not override ONNX intra-op threads: {exc}")
+
+        logger.info("InsightFace model ready (2 CPU threads)")
 
     @property
     def is_ready(self) -> bool:

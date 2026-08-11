@@ -20,7 +20,14 @@ for d in [DATA_DIR, MODELS_DIR, LOGS_DIR,
 LLM_MODE = os.getenv("LLM_MODE", "offline")  # "offline" | "online"
 OFFLINE_LLM_PATH = MODELS_DIR / "llm" / "Llama-3.2-1B-Instruct-Q4_K_M.gguf"
 LLM_N_CTX = 2048
-LLM_N_THREADS = os.cpu_count() or 4
+# Cap CPU threads so llama.cpp doesn't saturate all 4 Pi cores at 100%
+# during generation — the peak current draw was sagging the power rail
+# and browning out the display. 2 threads keeps generation speed close
+# to a full-core run (llama.cpp is memory-bandwidth bound past 2-3
+# threads on the Pi 5) while leaving CPU headroom for the GUI + display
+# compositor.
+_LLM_MAX_THREADS = 2
+LLM_N_THREADS = min(_LLM_MAX_THREADS, os.cpu_count() or _LLM_MAX_THREADS)
 LLM_N_BATCH = 256
 LLM_TEMPERATURE = 0.7
 
@@ -47,6 +54,14 @@ VECTOR_DB_PATH = DATA_DIR / "vector_db"
 CHUNK_SIZE = 500
 CHUNK_OVERLAP = 50
 TOP_K = 4
+# Cosine-distance cutoff for RAG context injection. Chunks whose
+# distance exceeds this are dropped as "not relevant enough" — this
+# prevents unrelated user questions from being answered against
+# whatever the KB's dominant topic happens to be (e.g., a
+# cybersecurity PDF full of "Log Analysis" chapters). Cosine distance
+# ranges 0 (identical) → 2 (opposite); ≤0.7 empirically corresponds
+# to reasonably-on-topic passages for this embedding model.
+RAG_MAX_DISTANCE = 0.75
 
 # === STT ===
 WHISPER_MODEL_SIZE = "base"

@@ -242,10 +242,26 @@ class AudioService:
             Path(self._rec_tmpfile).unlink(missing_ok=True)
             self._rec_tmpfile = None
             audio = audio.flatten()
-            logger.info(
-                f"Push-to-talk stopped — {len(audio)} samples @ {sr} Hz "
-                f"({len(audio)/sr:.2f}s)"
-            )
+            if len(audio) > 0:
+                raw_rms = float(np.sqrt(np.mean(audio ** 2)))
+                raw_peak = float(np.max(np.abs(audio)))
+                logger.info(
+                    f"Push-to-talk stopped — {len(audio)} samples @ {sr} Hz "
+                    f"({len(audio)/sr:.2f}s) RAW rms={20*np.log10(raw_rms+1e-10):.1f}dBFS "
+                    f"peak={raw_peak:.3f}"
+                )
+                # Warn when the raw capture is essentially silence — helps
+                # diagnose a dead/disconnected mic vs. an STT problem.
+                if raw_rms < 0.002:  # < -54 dBFS
+                    logger.warning(
+                        "Microphone captured near-silence — check the mic is "
+                        "plugged into the correct jack and not muted"
+                    )
+            else:
+                logger.info(
+                    f"Push-to-talk stopped — {len(audio)} samples @ {sr} Hz "
+                    f"({len(audio)/sr:.2f}s)"
+                )
             resampled = self._resample(audio, sr, self._sample_rate_stt)
             return self._normalize(resampled)
         except Exception as exc:

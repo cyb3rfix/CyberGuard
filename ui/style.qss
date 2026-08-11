@@ -153,11 +153,29 @@ QLabel#bubbleRole {
     font-size: 11px;
 }
 
-/* ── Camera preview ── */
+/* ── Camera preview ──
+   Matches QLineEdit visual language (same border colour, thickness and
+   radius) so the Face Login frame reads as part of the same form. */
 QLabel#cameraPreview {
-    background-color: #050810;
-    border: 2px solid #00d4ff22;
+    background-color: #0b1220;
+    border: 1px solid #1e2d45;
+    border-radius: 8px;
+}
+
+/* ── Login / Register card ──
+   Groups the camera preview, status text and skip inputs into one visual
+   container so the Face Login block belongs to the same form as the
+   inputs below it. */
+QFrame#loginCard {
+    background-color: #0d1424;
+    border: 1px solid #1e2d45;
     border-radius: 12px;
+}
+QLabel#lblDivider {
+    color: #556070;
+    font-size: 12px;
+    letter-spacing: 2px;
+    background: transparent;
 }
 
 /* ── Progress bar ── */
@@ -523,6 +541,70 @@ QPushButton#btnLogout:hover {
 }
 QPushButton#btnLogout:pressed {
     background: rgba(255, 82, 82, 0.22);
+}
+
+/* ── "Jump to latest" pill (shown when user scrolls up in chat) ── */
+QPushButton#btnJumpLatest {
+    background-color: rgba(0, 212, 255, 0.18);
+    border: 1px solid #00d4ff88;
+    border-radius: 14px;
+    color: #00d4ff;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 0 10px;
+}
+QPushButton#btnJumpLatest:hover {
+    background-color: rgba(0, 212, 255, 0.28);
+    border-color: #00d4ff;
+}
+QPushButton#btnJumpLatest:pressed {
+    background-color: rgba(0, 212, 255, 0.35);
+}
+
+/* ── On-screen keyboard ── */
+QWidget#oskPanel {
+    background-color: #0d1320;
+    border-top: 1px solid #1e2d45;
+}
+QPushButton#oskKey {
+    background-color: #111827;
+    border: 1px solid #1e3050;
+    border-radius: 6px;
+    color: #e0e8f0;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 0;
+}
+QPushButton#oskKey:pressed {
+    background-color: #00d4ff33;
+    border-color: #00d4ff;
+    color: #00d4ff;
+}
+QPushButton#oskCtrl {
+    background-color: #142238;
+    border: 1px solid #234066;
+    border-radius: 6px;
+    color: #00d4ff;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 0;
+}
+QPushButton#oskCtrl:pressed {
+    background-color: #00d4ff22;
+    border-color: #00d4ff;
+}
+QPushButton#oskCtrl:checked {
+    background-color: #00d4ff33;
+    border-color: #00d4ff;
+    color: #ffffff;
+}
+QPushButton#oskClose {
+    color: #ff5252;
+    border-color: rgba(255, 82, 82, 0.4);
+}
+QPushButton#oskClose:pressed {
+    background-color: rgba(255, 82, 82, 0.15);
+    border-color: #ff5252;
 }
 
 /* ── Logout icon button (legacy — kept for compatibility) ── */

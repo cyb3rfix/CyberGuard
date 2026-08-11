@@ -5,14 +5,18 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QProgressBar,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
+
+from ui.widgets.on_screen_keyboard import OnScreenKeyboard
 
 _CAPTURE_TOTAL = 5
 
@@ -36,7 +40,22 @@ class RegisterScreen(QWidget):
         self._setup_ui()
 
     def _setup_ui(self) -> None:
-        root = QVBoxLayout(self)
+        # Outer layout: scrollable content on top, on-screen keyboard docked
+        # at the bottom (so keyboard never covers the name input on 800×480).
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        outer.addWidget(scroll, stretch=1)
+
+        content = QWidget()
+        scroll.setWidget(content)
+
+        root = QVBoxLayout(content)
         root.setAlignment(Qt.AlignmentFlag.AlignCenter)
         root.setSpacing(14)
         root.setContentsMargins(40, 30, 40, 30)
@@ -94,6 +113,11 @@ class RegisterScreen(QWidget):
         root.addWidget(self._progress, alignment=Qt.AlignmentFlag.AlignCenter)
         root.addWidget(self._status_label)
         root.addLayout(btn_row)
+
+        # ── On-screen keyboard ─────────────────────────────────────────
+        self._osk = OnScreenKeyboard(self)
+        self._osk.attach(self._name_input)
+        outer.addWidget(self._osk)
 
     # ------------------------------------------------------------------ #
     # Internal slots

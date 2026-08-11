@@ -29,6 +29,7 @@ class VoiceWorker(QThread):
     transcription_ready = Signal(str)
     recording_started = Signal()
     recording_stopped = Signal()
+    no_speech_detected = Signal()  # fired when a >=0.5s recording produced no text
     error = Signal(str)
 
     _STOP_SENTINEL = None
@@ -86,6 +87,10 @@ class VoiceWorker(QThread):
                 text = self._stt.transcribe(audio, language=None)
                 if text.strip():
                     self.transcription_ready.emit(text)
+                else:
+                    # Long-enough recording produced no text — mic is silent
+                    # or Whisper only found hallucinations. Tell the user.
+                    self.no_speech_detected.emit()
             except queue.Empty:
                 continue
             except Exception as exc:

@@ -136,24 +136,33 @@ class RAGRetriever:
     ) -> List[dict]:
         """Build an OpenAI-format message list with RAG context injected.
 
-        Retrieved passages are prepended to the system message.
-        If no relevant documents are found, the system prompt is used as-is.
-
-        Args:
-            query: User question.
-            system_prompt: Base system instruction.
-            language: Language hint for retrieval filter.
-
-        Returns:
-            OpenAI-format messages list ready for LLMManager.generate().
+        Only chunks whose cosine distance is <= RAG_MAX_DISTANCE are
+        injected. If nothing meets the threshold, the system prompt is
+        used as-is — otherwise the LLM will latch onto whatever topic
+        dominates the KB (e.g. Log Analysis) and pivot every unrelated
+        answer toward it.
         """
         lang = language or detect_language(query)
         results = self.retrieve(query, language=None)  # search all languages
 
-        context_parts = []
-        for r in results:
-            src = r["metadata"].get("source", "unknown")
-            context_parts.append(f"[{src}]\n{r['text']}")
+        threshold = getattr(settings, "RAG_MAX_DISTANCE", None)
+        relevant = [
+            r for r in results
+            if threshold is None or r.get("distance", 0.0) <= threshold
+        ]
+
+        if threshold is not None and results and not relevant:
+            top = results[0]
+            logger.debug(
+                f"RAG: dropping {len(results)} chunks — top distance "
+                f"{top.get('distance', 0):.3f} > threshold {threshold} "
+                f"(query: '{query[:60]}…')"
+            )
+
+        context_parts = [
+            f"[{r['metadata'].get('source', 'unknown')}]\n{r['text']}"
+            for r in relevant
+        ]
 
         if context_parts:
             context_block = "\n\n---\n\n".join(context_parts)

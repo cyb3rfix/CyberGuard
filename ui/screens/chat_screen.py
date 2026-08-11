@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QScrollArea,
+    QScroller,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
@@ -22,6 +23,7 @@ from PySide6.QtWidgets import (
 
 from ui.widgets.chat_bubble import ChatBubble
 from ui.widgets.file_attachment_chip import FileAttachmentChip
+from ui.widgets.on_screen_keyboard import OnScreenKeyboard
 
 
 class ChatScreen(QWidget):
@@ -101,7 +103,15 @@ class ChatScreen(QWidget):
         self._scroll = QScrollArea()
         self._scroll.setWidgetResizable(True)
         self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+
+        # Kinetic touch scrolling on the viewport — enables natural
+        # flick-to-scroll on the RPi touchscreen without changing wheel/scrollbar.
+        QScroller.grabGesture(
+            self._scroll.viewport(),
+            QScroller.ScrollerGestureType.TouchGesture,
+        )
 
         self._chat_container = QWidget()
         self._chat_layout = QVBoxLayout(self._chat_container)
@@ -110,6 +120,24 @@ class ChatScreen(QWidget):
         self._chat_layout.setContentsMargins(8, 12, 8, 12)
 
         self._scroll.setWidget(self._chat_container)
+
+        # ── "Jump to latest" pill — only visible when scrolled up ──────
+        self._btn_jump_latest = QPushButton("↓ الأحدث", self._scroll.viewport())
+        self._btn_jump_latest.setObjectName("btnJumpLatest")
+        self._btn_jump_latest.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_jump_latest.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_jump_latest.setFixedSize(96, 28)
+        self._btn_jump_latest.clicked.connect(self._on_jump_latest)
+        self._btn_jump_latest.hide()
+
+        # Follow-bottom flag: when True, scrolling jumps to max as soon as
+        # the range grows (i.e., as soon as the new bubble is laid out).
+        # This solves the race where bar.maximum() is stale immediately
+        # after addWidget().
+        self._follow_bottom = True
+        vbar = self._scroll.verticalScrollBar()
+        vbar.rangeChanged.connect(self._on_range_changed)
+        vbar.valueChanged.connect(self._on_scroll_moved)
 
         # ── Thinking indicator ──────────────────────────────────────────
         self._thinking_label = QLabel("⏳  جارٍ التفكير…")
@@ -185,6 +213,13 @@ class ChatScreen(QWidget):
         input_layout.addWidget(self._text_input)
         input_layout.addWidget(self._send_btn)
 
+        # ── On-screen keyboard ─────────────────────────────────────────
+        # Docked at the bottom; auto-shows when the text input gets focus.
+        # Chat scroll (stretch=1) shrinks to make room, keeping the input
+        # visible above the keyboard.
+        self._osk = OnScreenKeyboard(self)
+        self._osk.attach(self._text_input)
+
         # Assemble
         root.addWidget(header)
         root.addWidget(self._scroll, stretch=1)
@@ -192,6 +227,7 @@ class ChatScreen(QWidget):
         root.addWidget(self._attach_bar)
         root.addWidget(self._ingest_progress)
         root.addWidget(input_frame)
+        root.addWidget(self._osk)
 
     # ------------------------------------------------------------------ #
     # Internal slots
@@ -254,9 +290,70 @@ class ChatScreen(QWidget):
         if self._attached_files:
             self.analyze_files_requested.emit(list(self._attached_files.values()))
 
+    # Scroll ----------------------------------------------------------------
+
+    _AT_BOTTOM_TOLERANCE_PX = 40
+
+    def _is_at_bottom(self) -> bool:
+        bar = self._scroll.verticalScrollBar()
+        return (bar.maximum() - bar.value()) <= self._AT_BOTTOM_TOLERANCE_PX
+
     def _scroll_to_bottom(self) -> None:
+        """Force scroll to the latest message and re-enable follow mode."""
+        self._follow_bottom = True
         bar = self._scroll.verticalScrollBar()
         bar.setValue(bar.maximum())
+
+    def _scroll_to_bottom_if_following(self, was_at_bottom: bool) -> None:
+        """Mark follow mode so the next rangeChanged jumps to bottom.
+
+        Prevents new tokens from yanking the user back down while they
+        scroll up to re-read earlier messages.
+        """
+        self._follow_bottom = was_at_bottom
+
+    def _on_range_changed(self, _min: int, _max: int) -> None:
+        """Fires when content grows — if we were following, stay at bottom."""
+        if self._follow_bottom:
+            bar = self._scroll.verticalScrollBar()
+            self._suppress_user_scroll_event = True
+            bar.setValue(bar.maximum())
+            self._suppress_user_scroll_event = False
+
+    def _on_scroll_moved(self, _value: int) -> None:
+        """Distinguish user drags from programmatic jumps.
+
+        User drag → recompute follow flag.
+        Programmatic jump (from _on_range_changed) → skip.
+        """
+        if getattr(self, "_suppress_user_scroll_event", False):
+            self._update_jump_button()
+            return
+        self._follow_bottom = self._is_at_bottom()
+        self._update_jump_button()
+
+    def _on_jump_latest(self) -> None:
+        self._scroll_to_bottom()
+        self._btn_jump_latest.hide()
+
+    def _update_jump_button(self) -> None:
+        if self._is_at_bottom():
+            self._btn_jump_latest.hide()
+        else:
+            self._position_jump_button()
+            self._btn_jump_latest.show()
+            self._btn_jump_latest.raise_()
+
+    def _position_jump_button(self) -> None:
+        vp = self._scroll.viewport()
+        x = (vp.width() - self._btn_jump_latest.width()) // 2
+        y = vp.height() - self._btn_jump_latest.height() - 8
+        self._btn_jump_latest.move(max(0, x), max(0, y))
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        if self._btn_jump_latest.isVisible():
+            self._position_jump_button()
 
     # ------------------------------------------------------------------ #
     # Public API (called by MainWindow / workers)
@@ -278,7 +375,8 @@ class ChatScreen(QWidget):
         self._mode_badge.style().polish(self._mode_badge)
 
     def add_user_message(self, text: str) -> None:
-        """Add a user bubble to the chat."""
+        """Add a user bubble to the chat. Always follows the latest — the
+        user just sent this, so they expect to see it."""
         bubble = ChatBubble(text, "user")
         self._chat_layout.addWidget(bubble)
         self._current_bubble = None
@@ -286,16 +384,19 @@ class ChatScreen(QWidget):
 
     def start_assistant_message(self) -> None:
         """Create an empty assistant bubble (ready for streaming)."""
+        was_following = self._is_at_bottom()
         bubble = ChatBubble("", "assistant")
         self._chat_layout.addWidget(bubble)
         self._current_bubble = bubble
-        self._scroll_to_bottom()
+        self._scroll_to_bottom_if_following(was_following)
 
     def append_token(self, token: str) -> None:
         """Append a streamed token to the current assistant bubble."""
-        if self._current_bubble is not None:
-            self._current_bubble.append_token(token)
-            self._scroll_to_bottom()
+        if self._current_bubble is None:
+            return
+        was_following = self._is_at_bottom()
+        self._current_bubble.append_token(token)
+        self._scroll_to_bottom_if_following(was_following)
 
     def finish_assistant_message(self) -> None:
         """Mark streaming as complete."""
